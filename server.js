@@ -5,6 +5,22 @@ const { exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
+// 日本語ファイル名のデコード処理
+function decodeFileName(filename) {
+  try {
+    // UTF-8としてデコードを試みる
+    return decodeURIComponent(escape(filename));
+  } catch (e) {
+    try {
+      // Buffer経由でLatin-1からUTF-8に変換
+      return Buffer.from(filename, 'latin1').toString('utf8');
+    } catch (e2) {
+      // デコードできない場合はそのまま返す
+      return filename;
+    }
+  }
+}
+
 const app = express();
 const PORT = 3000;
 
@@ -20,7 +36,9 @@ const storage = multer.diskStorage({
     cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
-    const uniqueName = `${uuidv4()}-${file.originalname}`;
+    // ファイル名はUUID + 拡張子のみにして文字化け回避
+    const ext = path.extname(file.originalname).toLowerCase();
+    const uniqueName = `${uuidv4()}${ext}`;
     cb(null, uniqueName);
   }
 });
@@ -32,6 +50,8 @@ const upload = multer({
     const allowedExtensions = ['.md', '.markdown', '.txt'];
     const ext = path.extname(file.originalname).toLowerCase();
     if (allowedExtensions.includes(ext)) {
+      // オリジナルファイル名をデコードして保存
+      file.decodedOriginalName = decodeFileName(file.originalname);
       cb(null, true);
     } else {
       cb(new Error('Markdownファイル（.md, .markdown, .txt）のみアップロード可能です'));
@@ -52,8 +72,11 @@ app.post('/api/convert', upload.single('file'), async (req, res) => {
   }
 
   const inputPath = req.file.path;
-  const originalName = path.parse(req.file.originalname).name;
-  const outputFileName = `${uuidv4()}-${originalName}.epub`;
+  // デコード済みのオリジナルファイル名を使用
+  const decodedName = req.file.decodedOriginalName || req.file.originalname;
+  const originalName = path.parse(decodedName).name;
+  // 出力ファイル名はUUIDのみ（ダウンロード時に日本語名を付与）
+  const outputFileName = `${uuidv4()}.epub`;
   const outputPath = path.join(outputDir, outputFileName);
 
   // EPUBメタデータオプション
@@ -90,10 +113,12 @@ app.post('/api/convert', upload.single('file'), async (req, res) => {
     }
 
     // 成功時：ダウンロードURLを返す
+    // ダウンロード用に日本語ファイル名をエンコードして渡す
+    const safeFileName = encodeURIComponent(`${originalName}.epub`);
     res.json({
       success: true,
       message: 'EPUB変換が完了しました',
-      downloadUrl: `/api/download/${outputFileName}`,
+      downloadUrl: `/api/download/${outputFileName}?name=${safeFileName}`,
       fileName: `${originalName}.epub`
     });
   });
@@ -108,11 +133,29 @@ app.get('/api/download/:filename', (req, res) => {
     return res.status(404).json({ error: 'ファイルが見つかりません' });
   }
 
-  // ダウンロード後にファイルを削除（遅延削除）
-  res.download(filePath, filename.replace(/^[a-f0-9-]+-/, ''), (err) => {
-    if (err) {
-      console.error('Download error:', err);
+  // クエリパラメータから日本語ファイル名を取得
+  let downloadName = req.query.name ? decodeURIComponent(req.query.name) : filename;
+  
+  // Content-Dispositionヘッダーを設定（日本語ファイル名対応）
+  // RFC 5987に準拠: filename*=UTF-8''でエンコードされたファイル名を指定
+  const encodedFileName = encodeURIComponent(downloadName).replace(/['()]/g, escape).replace(/\*/g, '%2A');
+  // ASCII用のフォールバック名（日本語をアンダースコアに置換）
+  const asciiFileName = downloadName.replace(/[^\x20-\x7E]/g, '_');
+  res.setHeader('Content-Disposition', `attachment; filename="${asciiFileName}"; filename*=UTF-8''${encodedFileName}`);
+  res.setHeader('Content-Type', 'application/epub+zip');
+
+  // ファイルを送信
+  const fileStream = fs.createReadStream(filePath);
+  fileStream.pipe(res);
+  
+  fileStream.on('error', (err) => {
+    console.error('Download error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'ダウンロードエラーが発生しました' });
     }
+  });
+
+  fileStream.on('close', () => {
     // ダウンロード完了後にファイル削除
     setTimeout(() => {
       fs.unlink(filePath, (unlinkErr) => {
