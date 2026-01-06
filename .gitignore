@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Uploaded and output files
+uploads/
+outputs/
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Environment variables
+.env
+.env.local
+
+# PM2
+.pm2/
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files
+test-*.md
