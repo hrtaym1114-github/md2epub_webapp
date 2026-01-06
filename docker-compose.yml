@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  md-to-epub:
+    build: .
+    container_name: md-to-epub-converter
+    ports:
+      - "3000:3000"
+    volumes:
+      # 変換済みファイルを永続化したい場合はコメント解除
+      # - ./data/uploads:/app/uploads
+      # - ./data/outputs:/app/outputs
+    environment:
+      - NODE_ENV=production
+    restart: unless-stopped
+    # リソース制限（必要に応じて調整）
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M

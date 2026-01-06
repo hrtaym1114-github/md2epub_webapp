@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Git
+.git/
+.gitignore
+
+# Upload/Output directories (will be created in container)
+uploads/
+outputs/
+
+# Development files
+*.md
+!README.md
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# PM2
+ecosystem.config.cjs
+.pm2/
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Documentation
+README.md
