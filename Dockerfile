@@ -3,6 +3,12 @@
 
 FROM node:20-slim
 
+# プロキシ環境でビルドする場合は --build-arg HTTP_PROXY=... で指定
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ENV http_proxy=${HTTP_PROXY:-}
+ENV https_proxy=${HTTPS_PROXY:-}
+
 # Pandocのインストール
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \

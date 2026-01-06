@@ -2,6 +2,12 @@
 
 MarkdownファイルをEPUB形式に変換するWebツールです。Pandocを使用して高品質な電子書籍を生成します。
 
+## 開発の背景
+
+Obsidianで書いたMarkdownノートをKindleでゆっくり読みたい！と思ったのがきっかけです。
+
+変換したEPUBファイルは [Send to Kindle](https://www.amazon.co.jp/sendtokindle) を使えば、簡単にKindleに送れます。長文のメモや技術ノートを電子書籍リーダーで読む体験、おすすめです。
+
 ## 🐳 Docker で起動（推奨）
 
 ### 必要なもの
